@@ -1,34 +1,42 @@
 import { useEffect, useRef } from "react";
-import { TreeSceneController } from "../scene/TreeSceneController";
+import { SkyblockSceneController } from "../scene/SkyblockSceneController";
+import type { AnimationPhase } from "../types/AnimationPhase";
 import type { ModelStats } from "../types/ModelStats";
+import type { PlaybackSpeed } from "../types/PlaybackSpeed";
 
-interface TreeCanvasProps {
+interface SkyblockCanvasProps {
+  playing: boolean;
+  speed: PlaybackSpeed;
   autoRotate: boolean;
   showGrid: boolean;
   wireframe: boolean;
   resetToken: number;
   onLoaded: (stats: ModelStats) => void;
+  onPhaseChange: (phase: AnimationPhase) => void;
   onError: (message: string) => void;
 }
 
 /**
- * React wrapper that mounts and synchronizes the Three.js Minecraft tree viewport.
+ * React wrapper that mounts and synchronizes the animated Skyblock Three.js viewport.
  */
-export function TreeCanvas({
+export function SkyblockCanvas({
+  playing,
+  speed,
   autoRotate,
   showGrid,
   wireframe,
   resetToken,
   onLoaded,
+  onPhaseChange,
   onError,
-}: TreeCanvasProps) {
+}: SkyblockCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const controllerRef = useRef<TreeSceneController | null>(null);
-  const callbacksRef = useRef({ onLoaded, onError });
+  const controllerRef = useRef<SkyblockSceneController | null>(null);
+  const callbacksRef = useRef({ onLoaded, onPhaseChange, onError });
 
   useEffect(() => {
-    callbacksRef.current = { onLoaded, onError };
-  }, [onLoaded, onError]);
+    callbacksRef.current = { onLoaded, onPhaseChange, onError };
+  }, [onLoaded, onPhaseChange, onError]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -36,8 +44,9 @@ export function TreeCanvas({
       return;
     }
 
-    const controller = new TreeSceneController(container, {
+    const controller = new SkyblockSceneController(container, {
       onLoaded: (stats) => callbacksRef.current.onLoaded(stats),
+      onPhaseChange: (phase) => callbacksRef.current.onPhaseChange(phase),
       onError: (message) => callbacksRef.current.onError(message),
     });
     controllerRef.current = controller;
@@ -47,6 +56,14 @@ export function TreeCanvas({
       controllerRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    controllerRef.current?.setPlaying(playing);
+  }, [playing]);
+
+  useEffect(() => {
+    controllerRef.current?.setPlaybackSpeed(speed);
+  }, [speed]);
 
   useEffect(() => {
     controllerRef.current?.setAutoRotate(autoRotate);

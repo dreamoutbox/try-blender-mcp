@@ -1,47 +1,67 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { AnimationPhase, resolveAnimationPhase } from "../types/AnimationPhase";
 import type { ModelStats } from "../types/ModelStats";
+import { PlaybackSpeed } from "../types/PlaybackSpeed";
 import { SCENE_CONFIG } from "./SceneConfig";
+import { StoneChipEffect } from "./StoneChipEffect";
+import { createSkyClouds, updateSkyClouds } from "./createSkyClouds";
 import { prepareVoxelModel } from "./prepareVoxelModel";
 
-/**
- * Callbacks notified by {@link TreeSceneController} during model loading.
- */
-export interface TreeSceneCallbacks {
+export interface SkyblockSceneCallbacks {
   onLoaded: (stats: ModelStats) => void;
+  onPhaseChange: (phase: AnimationPhase) => void;
   onError: (message: string) => void;
 }
 
 /**
- * Manages the Three.js scene, camera, lighting, orbit controls, and glTF tree asset.
- *
- * Example:
- * ```ts
- * const controller = new TreeSceneController(container, { onLoaded, onError });
- * controller.setAutoRotate(true);
- * controller.dispose();
- * ```
+ * Manages the floating Minecraft Skyblock Three.js scene, synchronized glTF animation mixer,
+ * drifting voxel clouds, lava/water motion, and pickaxe stone chip particle bursts.
  */
-export class TreeSceneController {
+export class SkyblockSceneController {
   private readonly container: HTMLElement;
+  private readonly callbacks: SkyblockSceneCallbacks;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly controls: OrbitControls;
   private readonly gridHelper: THREE.GridHelper;
+  private readonly clouds: THREE.Group;
+  private readonly stoneChips: StoneChipEffect;
+  private readonly stoneOrigin: THREE.Vector3;
   private readonly resizeObserver: ResizeObserver;
+  private readonly clock = new THREE.Clock();
+
   private loadedModel: THREE.Object3D | null = null;
+  private mixer: THREE.AnimationMixer | null = null;
+  private actions: THREE.AnimationAction[] = [];
+  private loopDuration = 10.0;
+  private prevLoopTime = 0;
+  private currentPhase: AnimationPhase = AnimationPhase.Mining;
+  private lavaMaterials: THREE.MeshStandardMaterial[] = [];
+  private waterTextures: THREE.Texture[] = [];
+  private isPlaying = true;
+  private playbackSpeed: PlaybackSpeed = PlaybackSpeed.Normal;
+  private elapsedSeconds = 0;
   private animationFrameId: number | null = null;
   private disposed = false;
 
-  constructor(container: HTMLElement, callbacks: TreeSceneCallbacks) {
+  constructor(container: HTMLElement, callbacks: SkyblockSceneCallbacks) {
     this.container = container;
+    this.callbacks = callbacks;
     this.scene = this.createScene();
     this.camera = this.createCamera();
     this.renderer = this.createRenderer();
     this.controls = this.createControls();
     this.gridHelper = this.createEnvironment();
+    this.clouds = createSkyClouds();
+    this.scene.add(this.clouds);
+
+    this.stoneChips = new StoneChipEffect();
+    this.scene.add(this.stoneChips.group);
+    const [sx, sy, sz] = SCENE_CONFIG.stoneCenter;
+    this.stoneOrigin = new THREE.Vector3(sx, sy, sz);
 
     container.appendChild(this.renderer.domElement);
 
@@ -49,21 +69,37 @@ export class TreeSceneController {
     this.resizeObserver.observe(container);
     this.handleResize();
 
-    this.loadTreeModel(callbacks);
+    this.loadSkyblockModel();
     this.startLoop();
   }
 
-  /** Enables or disables smooth camera turntable rotation around the tree. */
+  /** Pauses or resumes Steve's animation loop and chip effects. */
+  public setPlaying(playing: boolean): void {
+    this.isPlaying = playing;
+    if (this.mixer !== null) {
+      this.mixer.timeScale = playing ? this.playbackSpeed : 0;
+    }
+  }
+
+  /** Updates the animation playback speed multiplier. */
+  public setPlaybackSpeed(speed: PlaybackSpeed): void {
+    this.playbackSpeed = speed;
+    if (this.mixer !== null && this.isPlaying) {
+      this.mixer.timeScale = speed;
+    }
+  }
+
+  /** Enables or disables gentle turntable camera rotation. */
   public setAutoRotate(enabled: boolean): void {
     this.controls.autoRotate = enabled;
   }
 
-  /** Shows or hides the 1-block ground grid overlay. */
+  /** Shows or hides the 1-block reference grid at island top level. */
   public setGridVisible(visible: boolean): void {
     this.gridHelper.visible = visible;
   }
 
-  /** Toggles wireframe shading across every material on the loaded tree. */
+  /** Toggles wireframe shading across all meshes in the loaded Skyblock scene. */
   public setWireframe(enabled: boolean): void {
     if (this.loadedModel === null) {
       return;
@@ -98,6 +134,8 @@ export class TreeSceneController {
     }
     this.resizeObserver.disconnect();
     this.controls.dispose();
+    this.stoneChips.dispose();
+    this.mixer?.stopAllAction();
     this.scene.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) {
         return;
@@ -154,7 +192,7 @@ export class TreeSceneController {
     controls.minDistance = SCENE_CONFIG.minDistance;
     controls.maxDistance = SCENE_CONFIG.maxDistance;
     controls.maxPolarAngle = SCENE_CONFIG.maxPolarAngle;
-    controls.autoRotate = true;
+    controls.autoRotate = false;
     controls.autoRotateSpeed = SCENE_CONFIG.autoRotateSpeed;
     controls.update();
     return controls;
@@ -179,29 +217,19 @@ export class TreeSceneController {
     sunLight.shadow.camera.bottom = -SCENE_CONFIG.shadowBounds;
     this.scene.add(sunLight);
 
-    const groundGeometry = new THREE.PlaneGeometry(SCENE_CONFIG.groundSize, SCENE_CONFIG.groundSize);
-    const groundMaterial = new THREE.MeshStandardMaterial({
-      color: SCENE_CONFIG.groundColor,
-      roughness: 0.96,
-      metalness: 0.0,
-    });
-    const ground = new THREE.Mesh(groundGeometry, groundMaterial);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    this.scene.add(ground);
-
     const grid = new THREE.GridHelper(
       SCENE_CONFIG.gridSize,
       SCENE_CONFIG.gridDivisions,
       SCENE_CONFIG.gridCenterColor,
       SCENE_CONFIG.gridLineColor,
     );
-    grid.position.y = 0.005;
+    grid.position.y = 0.006;
+    grid.visible = false;
     this.scene.add(grid);
     return grid;
   }
 
-  private loadTreeModel(callbacks: TreeSceneCallbacks): void {
+  private loadSkyblockModel(): void {
     const loader = new GLTFLoader();
     loader.load(
       SCENE_CONFIG.modelUrl,
@@ -210,20 +238,93 @@ export class TreeSceneController {
           return;
         }
         const model = gltf.scene;
-        const stats = prepareVoxelModel(model);
+        const prepared = prepareVoxelModel(model);
         this.loadedModel = model;
+        this.lavaMaterials = prepared.lavaMaterials;
+        this.waterTextures = prepared.waterTextures;
         this.scene.add(model);
-        callbacks.onLoaded(stats);
+
+        this.setupAnimations(model, gltf.animations);
+        this.callbacks.onLoaded(prepared.stats);
+        this.callbacks.onPhaseChange(this.currentPhase);
       },
       undefined,
       (error) => {
         if (this.disposed) {
           return;
         }
-        const message = error instanceof Error ? error.message : "Failed to load minecraft-tree.glb";
-        callbacks.onError(message);
+        const message =
+          error instanceof Error ? error.message : "Failed to load skyblock-scene.glb";
+        this.callbacks.onError(message);
       },
     );
+  }
+
+  private setupAnimations(model: THREE.Object3D, clips: THREE.AnimationClip[]): void {
+    if (clips.length === 0) {
+      return;
+    }
+    const mixer = new THREE.AnimationMixer(model);
+    let maxDuration = 0;
+    this.actions = clips.map((clip) => {
+      maxDuration = Math.max(maxDuration, clip.duration);
+      const action = mixer.clipAction(clip);
+      action.setLoop(THREE.LoopRepeat, Infinity);
+      action.play();
+      return action;
+    });
+    this.loopDuration = Math.max(maxDuration, 0.001);
+    mixer.timeScale = this.isPlaying ? this.playbackSpeed : 0;
+    this.mixer = mixer;
+  }
+
+  private updateEffects(deltaSeconds: number): void {
+    updateSkyClouds(this.clouds, deltaSeconds);
+
+    const effectiveDelta = this.isPlaying ? deltaSeconds * this.playbackSpeed : 0;
+    this.elapsedSeconds += effectiveDelta;
+
+    const pulse =
+      SCENE_CONFIG.lavaBaseEmissive +
+      Math.sin(this.elapsedSeconds * SCENE_CONFIG.lavaPulseSpeed) * SCENE_CONFIG.lavaPulseAmplitude;
+    for (const mat of this.lavaMaterials) {
+      mat.emissiveIntensity = pulse;
+    }
+    for (const texture of this.waterTextures) {
+      texture.offset.x = (this.elapsedSeconds * SCENE_CONFIG.waterScrollSpeed) % 1;
+    }
+
+    this.stoneChips.update(effectiveDelta);
+
+    if (this.actions.length === 0) {
+      return;
+    }
+    const currentLoopTime = this.actions[0].time % this.loopDuration;
+    this.checkStrikeBursts(this.prevLoopTime, currentLoopTime);
+    this.prevLoopTime = currentLoopTime;
+
+    const phase = resolveAnimationPhase(currentLoopTime, SCENE_CONFIG.animationFps);
+    if (phase !== this.currentPhase) {
+      this.currentPhase = phase;
+      this.callbacks.onPhaseChange(phase);
+    }
+  }
+
+  private checkStrikeBursts(prevTime: number, currentTime: number): void {
+    if (!this.isPlaying) {
+      return;
+    }
+    for (const strikeFrame of SCENE_CONFIG.strikeFrames) {
+      const strikeTime = strikeFrame / SCENE_CONFIG.animationFps;
+      const crossed =
+        prevTime <= currentTime
+          ? prevTime < strikeTime && currentTime >= strikeTime
+          : prevTime < strikeTime || currentTime >= strikeTime;
+      if (crossed) {
+        const chipCount = strikeFrame === SCENE_CONFIG.breakFrame ? 14 : 6;
+        this.stoneChips.burst(this.stoneOrigin, chipCount);
+      }
+    }
   }
 
   private handleResize(): void {
@@ -239,6 +340,9 @@ export class TreeSceneController {
       if (this.disposed) {
         return;
       }
+      const deltaSeconds = Math.min(this.clock.getDelta(), 0.05);
+      this.mixer?.update(deltaSeconds);
+      this.updateEffects(deltaSeconds);
       this.controls.update();
       this.renderer.render(this.scene, this.camera);
       this.animationFrameId = requestAnimationFrame(tick);
