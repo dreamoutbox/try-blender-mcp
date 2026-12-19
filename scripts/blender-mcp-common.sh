@@ -2,12 +2,16 @@
 # Shared variables and helpers for the blender-mcp scripts. Meant to be sourced, not executed.
 # Example: source "$(dirname "${BASH_SOURCE[0]}")/blender-mcp-common.sh"
 
-PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BLENDER_DIR="${BLENDER_DIR:-$PROJECT_ROOT/blender-5.3.1-linux-x64}"
+USER_PROGRAMS_DIR="${USER_PROGRAMS_DIR:-$HOME/.local/opt}"
+BLENDER_VERSION="${BLENDER_VERSION:-5.3.1}"
+BLENDER_SERIES="${BLENDER_SERIES:-${BLENDER_VERSION%.*}}"
+BLENDER_ARCHIVE_NAME="blender-$BLENDER_VERSION-linux-x64.tar.xz"
+BLENDER_DIR="${BLENDER_DIR:-$USER_PROGRAMS_DIR/blender-$BLENDER_VERSION-linux-x64}"
 BLENDER_BIN="$BLENDER_DIR/blender"
+MCP_SERVER_REPO_DIR="${MCP_SERVER_REPO_DIR:-$USER_PROGRAMS_DIR/blender_mcp}"
 MCP_PORT="${MCP_PORT:-9876}"
 
-WORK_DIR="$PROJECT_ROOT/.blender-mcp"
+WORK_DIR="${WORK_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/blender-mcp}"
 PID_FILE="$WORK_DIR/bridge.pid"
 LOG_FILE="$WORK_DIR/bridge.log"
 
