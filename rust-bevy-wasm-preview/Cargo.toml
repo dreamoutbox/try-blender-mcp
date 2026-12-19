@@ -1,0 +1,23 @@
+[package]
+name = "rust-bevy-wasm-preview"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Use the 3d feature group 
+# (excludes 2d, ui, and audio bloat for smaller WASM output).
+bevy = { version = "0.20.1", default-features = false, features = [
+    "3d",
+    "png",
+] }
+wasm-bindgen = "=0.2.129"
+console_error_panic_hook = "0.1"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = true

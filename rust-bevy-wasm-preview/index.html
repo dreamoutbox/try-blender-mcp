@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Minecraft Skyblock — Rust Bevy WASM</title>
+    <style>
+      :root {
+        font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+        color: #1f2e17;
+        background: #9fd0ff;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #9fd0ff;
+      }
+
+      #bevy-canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+        outline: none;
+        cursor: grab;
+      }
+
+      #bevy-canvas:active {
+        cursor: grabbing;
+      }
+
+      .hud-card {
+        position: fixed;
+        background: rgba(250, 252, 248, 0.86);
+        border: 2px solid rgba(56, 78, 38, 0.28);
+        border-radius: 10px;
+        box-shadow: 0 8px 24px rgba(24, 42, 18, 0.14);
+        backdrop-filter: blur(8px);
+      }
+
+      .hud-header {
+        top: 20px;
+        left: 20px;
+        padding: 12px 16px;
+      }
+
+      .hud-title {
+        margin: 0;
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #1f2e17;
+      }
+
+      .hud-subtitle {
+        margin: 2px 0 0;
+        font-size: 0.78rem;
+        color: #4f6342;
+      }
+
+      .hud-controls {
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 8px;
+        max-width: calc(100vw - 40px);
+        font-size: 0.78rem;
+        color: #26391d;
+      }
+
+      .control-btn {
+        appearance: none;
+        border: 1px solid rgba(56, 78, 38, 0.28);
+        background: rgba(255, 255, 255, 0.9);
+        color: #25361c;
+        border-radius: 6px;
+        padding: 6px 12px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        font-family: inherit;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+      }
+
+      .control-btn:hover {
+        background: #eff6e8;
+        border-color: rgba(56, 78, 38, 0.5);
+      }
+
+      .control-btn.active {
+        background: #3d7522;
+        border-color: #2d5918;
+        color: #ffffff;
+      }
+
+      .control-btn.active kbd {
+        background: rgba(255, 255, 255, 0.2);
+        border-color: rgba(255, 255, 255, 0.35);
+        color: #ffffff;
+      }
+
+      .gesture-hint {
+        padding: 0 4px;
+        white-space: nowrap;
+        color: #4a5e40;
+      }
+
+      .hud-hidden {
+        display: none;
+      }
+
+      .viewer-link {
+        position: fixed;
+        left: 16px;
+        bottom: 16px;
+        text-decoration: none;
+        border: 1px solid rgba(32, 54, 24, 0.24);
+        border-radius: 6px;
+        background: rgba(250, 252, 248, 0.76);
+        color: #25381c;
+        padding: 5px 10px;
+        font-size: 0.74rem;
+        font-weight: 600;
+        backdrop-filter: blur(6px);
+      }
+
+      .viewer-link:hover {
+        background: rgba(250, 252, 248, 0.96);
+      }
+
+      .hud-hint {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+        appearance: none;
+        border: 1px solid rgba(32, 54, 24, 0.22);
+        border-radius: 6px;
+        background: rgba(250, 252, 248, 0.72);
+        color: #2b3e22;
+        padding: 5px 9px;
+        font-size: 0.74rem;
+        font-weight: 500;
+        font-family: inherit;
+        cursor: pointer;
+        backdrop-filter: blur(6px);
+      }
+
+      .hud-hint:hover {
+        background: rgba(250, 252, 248, 0.94);
+      }
+
+      kbd {
+        display: inline-block;
+        margin: 0 2px;
+        padding: 1px 5px;
+        border: 1px solid rgba(32, 54, 24, 0.28);
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.92);
+        font-size: 0.7rem;
+        font-weight: 700;
+        font-family: inherit;
+      }
+
+      .loading-overlay {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #9fd0ff;
+        color: #1f2e17;
+        font-size: 0.95rem;
+        font-weight: 600;
+        transition: opacity 220ms ease;
+      }
+
+      .loading-overlay.ready {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .error-box {
+        max-width: 460px;
+        padding: 16px 20px;
+        border-radius: 10px;
+        border: 2px solid rgba(168, 42, 42, 0.45);
+        background: rgba(255, 240, 240, 0.95);
+        color: #8c1f1f;
+      }
+
+      @media (max-width: 640px) {
+        .hud-controls {
+          bottom: 52px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="bevy-canvas"></canvas>
+
+    <div id="loading" class="loading-overlay" role="status">
+      Loading Rust Bevy WASM Skyblock scene...
+    </div>
+
+    <header id="hud-header" class="hud-card hud-header hud-hidden">
+      <h1 class="hud-title">Minecraft Skyblock</h1>
+      <p class="hud-subtitle">Rust Bevy 0.20 WebAssembly (glTF 2.0)</p>
+    </header>
+
+    <footer id="hud-controls" class="hud-card hud-controls hud-hidden">
+      <button id="btn-play" type="button" class="control-btn active">
+        Pause <kbd>Space</kbd>
+      </button>
+      <button id="btn-speed-down" type="button" class="control-btn" title="Slower">
+        <kbd>[</kbd>
+      </button>
+      <button id="btn-speed" type="button" class="control-btn" title="Cycle speed">
+        Speed: 1x
+      </button>
+      <button id="btn-speed-up" type="button" class="control-btn" title="Faster">
+        <kbd>]</kbd>
+      </button>
+      <button id="btn-grid" type="button" class="control-btn">
+        Block Grid <kbd>G</kbd>
+      </button>
+      <button id="btn-reset" type="button" class="control-btn">
+        Reset View <kbd>R</kbd>
+      </button>
+      <span class="gesture-hint"><kbd>Drag</kbd> Orbit · <kbd>Scroll</kbd> Zoom</span>
+    </footer>
+
+    <a class="viewer-link" href="./threejs/">Switch to Three.js</a>
+
+    <button id="hud-toggle" type="button" class="hud-hint">
+      Press <kbd>H</kbd> to show HUD
+    </button>
+
+    <script type="module">
+      import init, {
+        reset_view,
+        set_speed,
+        toggle_grid,
+        toggle_play,
+      } from "./rust_bevy_wasm_preview.js";
+
+      const SPEEDS = [0.5, 1, 2];
+
+      const header = document.getElementById("hud-header");
+      const controls = document.getElementById("hud-controls");
+      const toggleBtn = document.getElementById("hud-toggle");
+      const loading = document.getElementById("loading");
+      const btnPlay = document.getElementById("btn-play");
+      const btnSpeed = document.getElementById("btn-speed");
+      const btnSpeedDown = document.getElementById("btn-speed-down");
+      const btnSpeedUp = document.getElementById("btn-speed-up");
+      const btnGrid = document.getElementById("btn-grid");
+      const btnReset = document.getElementById("btn-reset");
+
+      let wasmReady = false;
+      let hudVisible = false;
+      let playing = true;
+      let speedIndex = 1;
+      let showGrid = false;
+
+      function renderHudState() {
+        header.classList.toggle("hud-hidden", !hudVisible);
+        controls.classList.toggle("hud-hidden", !hudVisible);
+        toggleBtn.innerHTML = hudVisible
+          ? 'Press <kbd>H</kbd> to hide HUD'
+          : 'Press <kbd>H</kbd> to show HUD';
+
+        btnPlay.classList.toggle("active", playing);
+        btnPlay.innerHTML = playing ? 'Pause <kbd>Space</kbd>' : 'Play <kbd>Space</kbd>';
+        btnSpeed.textContent = `Speed: ${SPEEDS[speedIndex]}x`;
+        btnGrid.classList.toggle("active", showGrid);
+      }
+
+      function toggleHud() {
+        hudVisible = !hudVisible;
+        renderHudState();
+      }
+
+      function applySpeedIndex(nextIndex) {
+        speedIndex = Math.max(0, Math.min(SPEEDS.length - 1, nextIndex));
+        if (wasmReady) {
+          set_speed(SPEEDS[speedIndex]);
+        }
+        renderHudState();
+      }
+
+      function blurAfterClick(button) {
+        if (button instanceof HTMLElement) {
+          button.blur();
+        }
+      }
+
+      btnPlay.addEventListener("click", (event) => {
+        playing = !playing;
+        if (wasmReady) {
+          toggle_play();
+        }
+        renderHudState();
+        blurAfterClick(event.currentTarget);
+      });
+
+      btnSpeed.addEventListener("click", (event) => {
+        applySpeedIndex((speedIndex + 1) % SPEEDS.length);
+        blurAfterClick(event.currentTarget);
+      });
+
+      btnSpeedDown.addEventListener("click", (event) => {
+        applySpeedIndex(speedIndex - 1);
+        blurAfterClick(event.currentTarget);
+      });
+
+      btnSpeedUp.addEventListener("click", (event) => {
+        applySpeedIndex(speedIndex + 1);
+        blurAfterClick(event.currentTarget);
+      });
+
+      btnGrid.addEventListener("click", (event) => {
+        showGrid = !showGrid;
+        if (wasmReady) {
+          toggle_grid();
+        }
+        renderHudState();
+        blurAfterClick(event.currentTarget);
+      });
+
+      btnReset.addEventListener("click", (event) => {
+        if (wasmReady) {
+          reset_view();
+        }
+        blurAfterClick(event.currentTarget);
+      });
+
+      toggleBtn.addEventListener("click", (event) => {
+        toggleHud();
+        blurAfterClick(event.currentTarget);
+      });
+
+      window.addEventListener("keydown", (event) => {
+        if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) {
+          return;
+        }
+        const key = event.key.toLowerCase();
+        if (key === "h") {
+          toggleHud();
+          return;
+        }
+        if (event.code === "Space") {
+          playing = !playing;
+          renderHudState();
+          return;
+        }
+        if (event.code === "BracketLeft") {
+          speedIndex = Math.max(0, speedIndex - 1);
+          renderHudState();
+          return;
+        }
+        if (event.code === "BracketRight") {
+          speedIndex = Math.min(SPEEDS.length - 1, speedIndex + 1);
+          renderHudState();
+          return;
+        }
+        if (key === "g") {
+          showGrid = !showGrid;
+          renderHudState();
+        }
+      });
+
+      init("./rust_bevy_wasm_preview_bg.wasm")
+        .then(() => {
+          wasmReady = true;
+          loading.classList.add("ready");
+        })
+        .catch((error) => {
+          // Bevy throws a control-flow sentinel string when starting the winit loop.
+          const message = String(error);
+          if (message.includes("Using exceptions for control flow")) {
+            wasmReady = true;
+            loading.classList.add("ready");
+            return;
+          }
+          loading.innerHTML = "";
+          const box = document.createElement("div");
+          box.className = "error-box";
+          box.textContent = `Failed to start Bevy WASM viewer: ${message}`;
+          loading.appendChild(box);
+        });
+    </script>
+  </body>
+</html>

@@ -108,6 +108,27 @@
   max-width: calc(100vw - 40px);
 }
 
+.viewer-link {
+  pointer-events: auto;
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  text-decoration: none;
+  border: 1px solid rgba(32, 54, 24, 0.24);
+  border-radius: 6px;
+  background: rgba(250, 252, 248, 0.76);
+  color: #25381c;
+  padding: 5px 10px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  backdrop-filter: blur(6px);
+  transition: background-color 120ms ease;
+}
+
+.viewer-link:hover {
+  background: rgba(250, 252, 248, 0.96);
+}
+
 .hud-hint {
   pointer-events: auto;
   position: absolute;
@@ -179,6 +200,11 @@
   .hud-controls {
     bottom: 52px;
     max-width: calc(100vw - 24px);
+  }
+
+  .viewer-link {
+    left: 12px;
+    bottom: 12px;
   }
 
   .hud-hint {

@@ -135,6 +135,10 @@ export function ViewerHud({
         </footer>
       )}
 
+      <a className="viewer-link" href="../">
+        Switch to Rust Bevy
+      </a>
+
       <button type="button" className="hud-hint" onClick={onToggleHud}>
         Press <kbd>{toggleKeyLabel}</kbd> to {hudVisible ? "hide" : "show"} HUD
       </button>
