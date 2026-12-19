@@ -1,0 +1,5 @@
+https://www.blender.org/lab/mcp-server/#addon
+
+https://projects.blender.org/lab/blender_mcp
+
+https://projects.blender.org/lab/blender_mcp/releases/download/v1.0.3/mcp-1.0.3.zip?repository=https%3A%2F%2Flab.blender.org%2F&blender_version_min=5.1.0

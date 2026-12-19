@@ -1,0 +1,35 @@
+/**
+ * Shared constants for the Three.js scene, camera, lighting, and model path.
+ * Uses relative asset paths so the app works from any hosting subpath.
+ */
+export const SCENE_CONFIG = {
+  modelUrl: "./models/minecraft-tree.glb",
+  skyColor: 0xaed4f5,
+  fogColor: 0xcde6fb,
+  fogNear: 24,
+  fogFar: 60,
+  groundSize: 32,
+  groundColor: 0x7cb342,
+  gridSize: 16,
+  gridDivisions: 16,
+  gridCenterColor: 0x4f7d24,
+  gridLineColor: 0x619130,
+  cameraFov: 40,
+  cameraNear: 0.1,
+  cameraFar: 120,
+  initialCameraPosition: [11, 6.2, 12] as const,
+  initialTarget: [0, 3.2, 0] as const,
+  minDistance: 4,
+  maxDistance: 32,
+  maxPolarAngle: Math.PI / 2 - 0.03,
+  autoRotateSpeed: 1.4,
+  hemisphereSkyColor: 0xdff1ff,
+  hemisphereGroundColor: 0x557335,
+  hemisphereIntensity: 1.05,
+  sunColor: 0xfff5e0,
+  sunIntensity: 2.35,
+  sunPosition: [10, 18, 12] as const,
+  shadowMapSize: 2048,
+  shadowBounds: 10,
+  toneMappingExposure: 1.05,
+} as const;

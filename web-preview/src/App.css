@@ -1,0 +1,143 @@
+.viewer-shell {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: #aed4f5;
+}
+
+.viewer-canvas {
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+.viewer-canvas:active {
+  cursor: grabbing;
+}
+
+.hud-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px;
+}
+
+.hud-card {
+  pointer-events: auto;
+  background: rgba(250, 252, 248, 0.86);
+  border: 2px solid rgba(56, 78, 38, 0.28);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(24, 42, 18, 0.14);
+  backdrop-filter: blur(8px);
+}
+
+.hud-header {
+  align-self: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+  padding: 12px 16px;
+}
+
+.hud-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #1f2e17;
+  letter-spacing: -0.01em;
+}
+
+.hud-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: #4f6342;
+}
+
+.stats-row {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding-left: 16px;
+  border-left: 1px solid rgba(56, 78, 38, 0.2);
+}
+
+.stats-row dt {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #5b6e4e;
+}
+
+.stats-row dd {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #203018;
+}
+
+.hud-banner {
+  padding: 10px 18px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #203018;
+}
+
+.hud-error {
+  border-color: rgba(168, 42, 42, 0.45);
+  background: rgba(255, 240, 240, 0.94);
+  color: #8c1f1f;
+}
+
+.hud-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+}
+
+.control-btn {
+  appearance: none;
+  border: 1px solid rgba(56, 78, 38, 0.28);
+  background: rgba(255, 255, 255, 0.88);
+  color: #25361c;
+  border-radius: 6px;
+  padding: 7px 13px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.control-btn:hover {
+  background: #eff6e8;
+  border-color: rgba(56, 78, 38, 0.5);
+}
+
+.control-btn.active {
+  background: #3d7522;
+  border-color: #2d5918;
+  color: #ffffff;
+}
+
+@media (max-width: 640px) {
+  .hud-layer {
+    padding: 12px;
+  }
+
+  .hud-header {
+    width: 100%;
+    gap: 10px;
+  }
+
+  .stats-row {
+    padding-left: 0;
+    border-left: none;
+  }
+}
