@@ -17,6 +17,7 @@ pub const MAX_RADIUS: f32 = 42.0;
 pub const MIN_PITCH_RAD: f32 = -0.35;
 pub const MAX_PITCH_RAD: f32 = 1.48;
 pub const ORBIT_SENSITIVITY: f32 = 0.0065;
+pub const AUTO_ORBIT_SPEED_RAD: f32 = 0.25;
 pub const ZOOM_SENSITIVITY: f32 = 0.9;
 
 pub const AMBIENT_BRIGHTNESS: f32 = 200.0;

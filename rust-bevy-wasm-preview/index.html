@@ -235,6 +235,9 @@
       <button id="btn-speed-up" type="button" class="control-btn" title="Faster">
         <kbd>]</kbd>
       </button>
+      <button id="btn-orbit" type="button" class="control-btn">
+        Orbit Camera <kbd>O</kbd>
+      </button>
       <button id="btn-grid" type="button" class="control-btn">
         Block Grid <kbd>G</kbd>
       </button>
@@ -255,6 +258,7 @@
         reset_view,
         set_speed,
         toggle_grid,
+        toggle_orbit,
         toggle_play,
       } from "./rust_bevy_wasm_preview.js";
 
@@ -268,6 +272,7 @@
       const btnSpeed = document.getElementById("btn-speed");
       const btnSpeedDown = document.getElementById("btn-speed-down");
       const btnSpeedUp = document.getElementById("btn-speed-up");
+      const btnOrbit = document.getElementById("btn-orbit");
       const btnGrid = document.getElementById("btn-grid");
       const btnReset = document.getElementById("btn-reset");
 
@@ -275,6 +280,7 @@
       let hudVisible = false;
       let playing = true;
       let speedIndex = 1;
+      let autoOrbit = false;
       let showGrid = false;
 
       function renderHudState() {
@@ -287,6 +293,7 @@
         btnPlay.classList.toggle("active", playing);
         btnPlay.innerHTML = playing ? 'Pause <kbd>Space</kbd>' : 'Play <kbd>Space</kbd>';
         btnSpeed.textContent = `Speed: ${SPEEDS[speedIndex]}x`;
+        btnOrbit.classList.toggle("active", autoOrbit);
         btnGrid.classList.toggle("active", showGrid);
       }
 
@@ -309,12 +316,38 @@
         }
       }
 
-      btnPlay.addEventListener("click", (event) => {
+      function handleTogglePlay() {
         playing = !playing;
         if (wasmReady) {
           toggle_play();
         }
         renderHudState();
+      }
+
+      function handleToggleOrbit() {
+        autoOrbit = !autoOrbit;
+        if (wasmReady) {
+          toggle_orbit();
+        }
+        renderHudState();
+      }
+
+      function handleToggleGrid() {
+        showGrid = !showGrid;
+        if (wasmReady) {
+          toggle_grid();
+        }
+        renderHudState();
+      }
+
+      function handleResetView() {
+        if (wasmReady) {
+          reset_view();
+        }
+      }
+
+      btnPlay.addEventListener("click", (event) => {
+        handleTogglePlay();
         blurAfterClick(event.currentTarget);
       });
 
@@ -333,19 +366,18 @@
         blurAfterClick(event.currentTarget);
       });
 
+      btnOrbit.addEventListener("click", (event) => {
+        handleToggleOrbit();
+        blurAfterClick(event.currentTarget);
+      });
+
       btnGrid.addEventListener("click", (event) => {
-        showGrid = !showGrid;
-        if (wasmReady) {
-          toggle_grid();
-        }
-        renderHudState();
+        handleToggleGrid();
         blurAfterClick(event.currentTarget);
       });
 
       btnReset.addEventListener("click", (event) => {
-        if (wasmReady) {
-          reset_view();
-        }
+        handleResetView();
         blurAfterClick(event.currentTarget);
       });
 
@@ -364,23 +396,28 @@
           return;
         }
         if (event.code === "Space") {
-          playing = !playing;
-          renderHudState();
+          event.preventDefault();
+          handleTogglePlay();
           return;
         }
         if (event.code === "BracketLeft") {
-          speedIndex = Math.max(0, speedIndex - 1);
-          renderHudState();
+          applySpeedIndex(speedIndex - 1);
           return;
         }
         if (event.code === "BracketRight") {
-          speedIndex = Math.min(SPEEDS.length - 1, speedIndex + 1);
-          renderHudState();
+          applySpeedIndex(speedIndex + 1);
+          return;
+        }
+        if (key === "o") {
+          handleToggleOrbit();
           return;
         }
         if (key === "g") {
-          showGrid = !showGrid;
-          renderHudState();
+          handleToggleGrid();
+          return;
+        }
+        if (key === "r") {
+          handleResetView();
         }
       });
 

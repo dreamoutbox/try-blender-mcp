@@ -6,8 +6,8 @@ use bevy::{
 };
 
 use crate::config::{
-    INITIAL_PITCH_RAD, INITIAL_RADIUS, INITIAL_TARGET, INITIAL_YAW_RAD, MAX_PITCH_RAD, MAX_RADIUS,
-    MIN_PITCH_RAD, MIN_RADIUS, ORBIT_SENSITIVITY, ZOOM_SENSITIVITY,
+    AUTO_ORBIT_SPEED_RAD, INITIAL_PITCH_RAD, INITIAL_RADIUS, INITIAL_TARGET, INITIAL_YAW_RAD,
+    MAX_PITCH_RAD, MAX_RADIUS, MIN_PITCH_RAD, MIN_RADIUS, ORBIT_SENSITIVITY, ZOOM_SENSITIVITY,
 };
 
 /// Spherical orbit parameters around a world-space target point.
@@ -17,6 +17,7 @@ pub struct OrbitCamera {
     pub yaw: f32,
     pub pitch: f32,
     pub radius: f32,
+    pub auto_orbit: bool,
 }
 
 impl Default for OrbitCamera {
@@ -26,6 +27,7 @@ impl Default for OrbitCamera {
             yaw: INITIAL_YAW_RAD,
             pitch: INITIAL_PITCH_RAD,
             radius: INITIAL_RADIUS,
+            auto_orbit: false,
         }
     }
 }
@@ -41,11 +43,19 @@ impl OrbitCamera {
         );
         Transform::from_translation(self.target + offset).looking_at(self.target, Vec3::Y)
     }
+
+    /// Resets spherical coordinates to the default hero framing while keeping `auto_orbit`.
+    pub fn reset_view(&mut self) {
+        let auto_orbit = self.auto_orbit;
+        *self = Self::default();
+        self.auto_orbit = auto_orbit;
+    }
 }
 
-/// Updates the orbit camera from pointer drag, scroll wheel, and `R` reset input.
+/// Updates the orbit camera from auto-orbit, pointer drag, and scroll wheel input.
+/// View reset (`R`) is routed via `viewer_commands` so focus never blocks keyboard shortcuts.
 pub fn update_orbit_camera(
-    keys: Res<ButtonInput<KeyCode>>,
+    time: Res<Time>,
     mouse_buttons: Res<ButtonInput<MouseButton>>,
     mut motion_reader: MessageReader<MouseMotion>,
     mut wheel_reader: MessageReader<MouseWheel>,
@@ -64,17 +74,18 @@ pub fn update_orbit_camera(
         };
     }
 
+    let dragging = mouse_buttons.pressed(MouseButton::Left);
+
     for (mut orbit, mut transform) in &mut query {
         let mut changed = false;
 
-        if keys.just_pressed(KeyCode::KeyR) {
-            *orbit = OrbitCamera::default();
-            changed = true;
-        }
-        if mouse_buttons.pressed(MouseButton::Left) && delta != Vec2::ZERO {
+        if dragging && delta != Vec2::ZERO {
             orbit.yaw -= delta.x * ORBIT_SENSITIVITY;
-            orbit.pitch = (orbit.pitch + delta.y * ORBIT_SENSITIVITY)
-                .clamp(MIN_PITCH_RAD, MAX_PITCH_RAD);
+            orbit.pitch =
+                (orbit.pitch + delta.y * ORBIT_SENSITIVITY).clamp(MIN_PITCH_RAD, MAX_PITCH_RAD);
+            changed = true;
+        } else if orbit.auto_orbit {
+            orbit.yaw += AUTO_ORBIT_SPEED_RAD * time.delta_secs();
             changed = true;
         }
         if zoom != 0.0 {

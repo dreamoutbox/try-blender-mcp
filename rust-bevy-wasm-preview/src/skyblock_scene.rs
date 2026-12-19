@@ -1,16 +1,10 @@
 //! Loads the animated Skyblock glTF scene, wires all animation clips, and drives live effects.
 
-use bevy::{
-    gltf::Gltf,
-    pbr::DistanceFog,
-    prelude::*,
-    world_serialization::WorldInstanceReady,
-};
+use bevy::{gltf::Gltf, pbr::DistanceFog, prelude::*, world_serialization::WorldInstanceReady};
 
 use crate::config::{
-    FOG_COLOR_RGB, FOG_END, FOG_START, GRID_SIZE, GRID_Y, LAVA_BASE_EMISSIVE,
-    LAVA_PULSE_AMPLITUDE, LAVA_PULSE_SPEED, LOOP_DURATION_SECS, MODEL_ASSET_PATH, SUN_ILLUMINANCE,
-    SUN_POSITION,
+    FOG_COLOR_RGB, FOG_END, FOG_START, GRID_SIZE, GRID_Y, LAVA_BASE_EMISSIVE, LAVA_PULSE_AMPLITUDE,
+    LAVA_PULSE_SPEED, LOOP_DURATION_SECS, MODEL_ASSET_PATH, SUN_ILLUMINANCE, SUN_POSITION,
 };
 use crate::orbit_camera::OrbitCamera;
 use crate::playback_state::PlaybackState;
@@ -145,54 +139,43 @@ fn start_scene_animations(
     }
 }
 
-/// Handles both keyboard shortcuts and clickable HTML HUD commands cleanly.
+/// Applies clickable HUD and keyboard commands routed through `viewer_commands`.
 pub fn handle_playback_shortcuts(
-    keys: Res<ButtonInput<KeyCode>>,
     mut playback: ResMut<PlaybackState>,
     mut players: Query<&mut AnimationPlayer>,
     mut grids: Query<&mut Visibility, With<BlockGridOverlay>>,
     mut cameras: Query<(&mut OrbitCamera, &mut Transform)>,
 ) {
-    let mut toggle_play = keys.just_pressed(KeyCode::Space);
-    let mut toggle_grid = keys.just_pressed(KeyCode::KeyG);
-    let mut reset_cam = false;
-
-    if keys.just_pressed(KeyCode::BracketLeft) {
-        playback.speed = playback.speed.slower();
-    }
-    if keys.just_pressed(KeyCode::BracketRight) {
-        playback.speed = playback.speed.faster();
-    }
-
     for command in drain_commands() {
         match command {
-            ViewerCommand::TogglePlay => toggle_play = true,
-            ViewerCommand::SetSpeed(speed) => playback.speed = speed,
-            ViewerCommand::ToggleGrid => toggle_grid = true,
-            ViewerCommand::ResetView => reset_cam = true,
-        }
-    }
-
-    if toggle_play {
-        playback.playing = !playback.playing;
-    }
-
-    if toggle_grid {
-        playback.show_grid = !playback.show_grid;
-        let visibility = if playback.show_grid {
-            Visibility::Visible
-        } else {
-            Visibility::Hidden
-        };
-        for mut vis in &mut grids {
-            *vis = visibility;
-        }
-    }
-
-    if reset_cam {
-        for (mut orbit, mut transform) in &mut cameras {
-            *orbit = OrbitCamera::default();
-            *transform = orbit.transform();
+            ViewerCommand::TogglePlay => {
+                playback.playing = !playback.playing;
+            }
+            ViewerCommand::SetSpeed(speed) => {
+                playback.speed = speed;
+            }
+            ViewerCommand::ToggleOrbit => {
+                for (mut orbit, _) in &mut cameras {
+                    orbit.auto_orbit = !orbit.auto_orbit;
+                }
+            }
+            ViewerCommand::ToggleGrid => {
+                playback.show_grid = !playback.show_grid;
+                let visibility = if playback.show_grid {
+                    Visibility::Visible
+                } else {
+                    Visibility::Hidden
+                };
+                for mut vis in &mut grids {
+                    *vis = visibility;
+                }
+            }
+            ViewerCommand::ResetView => {
+                for (mut orbit, mut transform) in &mut cameras {
+                    orbit.reset_view();
+                    *transform = orbit.transform();
+                }
+            }
         }
     }
 

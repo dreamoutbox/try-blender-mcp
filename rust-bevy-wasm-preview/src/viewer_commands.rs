@@ -11,6 +11,7 @@ use crate::playback_speed::PlaybackSpeed;
 pub enum ViewerCommand {
     TogglePlay,
     SetSpeed(PlaybackSpeed),
+    ToggleOrbit,
     ToggleGrid,
     ResetView,
 }
@@ -48,6 +49,12 @@ pub fn set_speed(factor: f32) {
         PlaybackSpeed::Normal
     };
     push_command(ViewerCommand::SetSpeed(speed));
+}
+
+/// Toggles gentle turntable auto-orbit rotation around the Skyblock island.
+#[wasm_bindgen]
+pub fn toggle_orbit() {
+    push_command(ViewerCommand::ToggleOrbit);
 }
 
 /// Toggles visibility of the 1-block reference grid.
